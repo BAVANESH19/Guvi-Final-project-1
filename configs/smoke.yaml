@@ -1,0 +1,69 @@
+# Tiny CPU smoke test on the synthetic dataset (scripts/make_synthetic_data.py).
+# Checks that every stage runs end to end in a few minutes. Numbers mean nothing.
+seed: 42
+output_dir: outputs_smoke
+
+data:
+  root: data/synthetic
+  cache_dir: null
+  split_mode: official
+  val_fraction: 0.2
+  test_fraction: 0.2
+  train_fraction: 1.0
+  view_positions: [PA, AP]
+  image_size: 128
+  resize_to: 146
+  hflip: false
+  num_workers: 0
+
+labels: [Atelectasis, Cardiomegaly, Effusion, Infiltration, Mass, Nodule,
+         Pneumonia, Pneumothorax, Consolidation, Edema, Emphysema, Fibrosis,
+         Pleural_Thickening, Hernia]
+
+models:
+  resnet18:   {pretrained: false, lr: 1.0e-3, batch_size: 32, dropout: 0.2}
+  vgg19:      {pretrained: false, lr: 5.0e-4, batch_size: 16, dropout: 0.3}
+  custom_cnn: {pretrained: false, lr: 2.0e-3, batch_size: 32, dropout: 0.3}
+
+train:
+  epochs: 3
+  loss: weighted_bce
+  pos_weight_power: 0.5
+  focal_gamma: 2.0
+  weight_decay: 1.0e-4
+  scheduler: cosine
+  warmup_epochs: 1
+  early_stop_patience: 4
+  grad_clip: 1.0
+  amp: false
+  log_every: 10
+  tracker: none
+
+eval:
+  threshold_rule: max_f1
+  ece_bins: 10
+  latency_runs: 5
+  n_failure_cases: 3
+
+gradcam:
+  labels_to_show: [Cardiomegaly, Effusion, Infiltration, Atelectasis]
+  cases_per_label: 2
+
+rag:
+  kb_dir: rag/kb
+  index_dir: outputs_smoke/rag_index
+  embedder: tfidf
+  chunk_words: 120
+  chunk_overlap: 30
+  top_k: 4
+  borderline_margin: 0.75
+  llm:
+    provider: offline
+    model:
+      gemini: gemini-2.5-flash
+      openai: gpt-4o-mini
+      anthropic: claude-haiku-5-5
+      ollama: llama3.1:8b
+    temperature: 0.1
+    max_tokens: 1200
+    repair_attempts: 1

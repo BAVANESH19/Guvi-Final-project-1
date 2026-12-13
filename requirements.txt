@@ -1,0 +1,18 @@
+# Kaggle/Colab already have torch, torchvision, numpy, pandas, scikit-learn, matplotlib, pillow.
+torch>=2.1
+torchvision>=0.16
+numpy
+pandas
+scikit-learn
+matplotlib
+pillow
+pyyaml
+requests
+reportlab          # PDF report
+mlflow             # experiment tracking (optional: set train.tracker: none)
+sentence-transformers  # RAG embeddings (optional: falls back to TF-IDF)
+faiss-cpu          # optional vector index (falls back to numpy)
+fastapi            # demo API
+uvicorn
+python-multipart
+pytest

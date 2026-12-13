@@ -1,0 +1,85 @@
+# ---------------------------------------------------------------------------
+# Main configuration for the full NIH ChestX-ray14 run (Kaggle GPU / Colab).
+# Every script reads this file; override any value on the command line with
+#   --set key.subkey=value   e.g.  --set train.epochs=5
+# ---------------------------------------------------------------------------
+seed: 42
+output_dir: outputs            # all checkpoints, metrics, plots go here
+
+data:
+  # Folder that contains Data_Entry_2017.csv and images_001 ... images_012.
+  # On Kaggle this is usually /kaggle/input/data (older) or
+  # /kaggle/input/nih-chest-xrays/data. "auto" searches the usual places.
+  root: auto
+  # Optional folder of pre-resized images made by scripts/preresize.py.
+  # Loading 256px PNGs instead of 1024px PNGs makes training ~5-8x faster.
+  cache_dir: /kaggle/working/cxr_256
+  # official  = use NIH's own test_list.txt (already patient-wise), then split
+  #             train_val_list.txt patient-wise into train / val
+  # patient   = ignore official lists, do a fresh patient-wise 70/10/20 split
+  split_mode: official
+  val_fraction: 0.125          # share of train_val PATIENTS used for validation
+  test_fraction: 0.2           # only used when split_mode = patient
+  # Use a fraction of the TRAIN patients for quick experiments (1.0 = all).
+  # val/test are never subsampled so the numbers stay comparable.
+  train_fraction: 1.0
+  view_positions: [PA, AP]     # keep both frontal views
+  image_size: 224
+  resize_to: 256               # resize first, then crop to image_size
+  hflip: false                 # left/right matters (heart is on the left)
+  num_workers: 4
+
+labels: [Atelectasis, Cardiomegaly, Effusion, Infiltration, Mass, Nodule,
+         Pneumonia, Pneumothorax, Consolidation, Edema, Emphysema, Fibrosis,
+         Pleural_Thickening, Hernia]
+
+models:
+  resnet18:   {pretrained: true,  lr: 1.0e-4, batch_size: 64, dropout: 0.2}
+  vgg19:      {pretrained: true,  lr: 5.0e-5, batch_size: 32, dropout: 0.3}
+  custom_cnn: {pretrained: false, lr: 1.0e-3, batch_size: 64, dropout: 0.3}
+
+train:
+  epochs: 12
+  loss: weighted_bce           # weighted_bce | focal | bce
+  pos_weight_power: 0.5        # pos_weight = (neg/pos) ** power ; 1.0 = full, 0.5 = sqrt (more stable)
+  focal_gamma: 2.0
+  weight_decay: 1.0e-4
+  scheduler: cosine            # cosine | plateau
+  warmup_epochs: 1
+  early_stop_patience: 4       # epochs without val mean-AUROC improvement
+  grad_clip: 1.0
+  amp: true                    # mixed precision on GPU
+  log_every: 100               # batches
+  tracker: mlflow              # mlflow | none
+
+eval:
+  threshold_rule: max_f1       # per-label threshold chosen on VAL, applied to TEST
+  ece_bins: 15
+  latency_runs: 50
+  n_failure_cases: 10
+
+gradcam:
+  labels_to_show: [Cardiomegaly, Effusion, Pneumothorax, Mass, Atelectasis, Edema]
+  cases_per_label: 2           # top true positive + top false positive per label
+
+rag:
+  kb_dir: rag/kb
+  index_dir: outputs/rag_index
+  embedder: sentence-transformers/all-MiniLM-L6-v2   # falls back to TF-IDF if unavailable
+  chunk_words: 120
+  chunk_overlap: 30
+  top_k: 4
+  borderline_margin: 0.75      # report a label as "borderline" if p >= 0.75 * threshold
+  llm:
+    # offline   = deterministic template writer (no API key; always grounded)
+    # gemini | openai | anthropic | ollama  = real LLM (set API key env var)
+    provider: offline
+    # Model names change often: check the provider's docs and update these.
+    model:
+      gemini: gemini-2.5-flash
+      openai: gpt-4o-mini
+      anthropic: claude-haiku-5-5
+      ollama: llama3.1:8b
+    temperature: 0.1
+    max_tokens: 1200
+    repair_attempts: 1         # re-ask the LLM once if validation fails

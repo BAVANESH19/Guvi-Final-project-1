@@ -1,0 +1,9 @@
+outputs/
+outputs_*/
+data/
+mlruns/
+__pycache__/
+*.pt
+.ipynb_checkpoints/
+.venv/
+.pytest_cache/
